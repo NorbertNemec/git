@@ -3481,6 +3481,7 @@ class P4Sync(Command, P4UserMap):
         self.gitStream.write(" %s %s\n" % (epoch, self.tz))
 
         self.gitStream.write("data <<EOT\n")
+        self.gitStream.write("CL_%s " % details["change"])
         self.gitStream.write(details["desc"])
         if len(jobs) > 0:
             self.gitStream.write("\nJobs: %s" % (' '.join(jobs)))
