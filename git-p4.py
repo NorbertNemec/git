@@ -1560,7 +1560,12 @@ class MockLFS(LargeFileSystem):
             content = next(f)
             gitMode = '100644'
             pointerContents = 'pointer-' + content
-            localLargeFile = os.path.join(os.getcwd(), '.git', 'mock-storage', 'local', content[:-1])
+            # Use git rev-parse --git-common-dir to get the correct git directory
+            # This works in both regular repos and worktrees
+            git_dir = read_pipe(["git", "rev-parse", "--git-common-dir"], ignore_error=True).strip()
+            if not git_dir:
+                git_dir = os.path.join(os.getcwd(), '.git')
+            localLargeFile = os.path.join(git_dir, 'mock-storage', 'local', content[:-1])
             return (gitMode, pointerContents, localLargeFile)
 
     def pushFile(self, localLargeFile):
@@ -1613,7 +1618,12 @@ class GitLFS(LargeFileSystem):
         if not lfs_path:
             lfs_path = 'lfs'
         if not os.path.isabs(lfs_path):
-            lfs_path = os.path.join(os.getcwd(), '.git', lfs_path)
+            # Use git rev-parse --git-common-dir to get the correct git directory
+            # This works in both regular repos and worktrees
+            git_dir = read_pipe(["git", "rev-parse", "--git-common-dir"], ignore_error=True).strip()
+            if not git_dir:
+                git_dir = os.path.join(os.getcwd(), '.git')
+            lfs_path = os.path.join(git_dir, lfs_path)
         localLargeFile = os.path.join(
             lfs_path,
             'objects', oid[:2], oid[2:4],
