@@ -146,7 +146,10 @@ def git_dir(path):
     """Return TRUE if the given path is a git directory (/path/to/dir/.git).
        This won't automatically add ".git" to a directory.
        """
-    d = read_pipe(["git", "--git-dir", path, "rev-parse", "--git-dir"], True).strip()
+    if not os.path.exists(path):
+        return None
+    # Use -C to run git in the given path's context
+    d = read_pipe(["git", "-C", path, "rev-parse", "--git-dir"], True).strip()
     if not d or len(d) == 0:
         return None
     else:
@@ -4618,7 +4621,18 @@ def main():
                 die("fatal: cannot locate git repository at %s" % cmd.gitdir)
 
         # so git commands invoked from the P4 workspace will succeed
-        os.environ["GIT_DIR"] = cmd.gitdir
+        # However, don't set GIT_DIR if we're in a worktree, as it breaks worktree functionality
+        # In worktrees, git commands work correctly without GIT_DIR being set
+        if os.environ.get("GIT_DIR") is None:
+            # Only set GIT_DIR if it's not already set (e.g., by git worktree)
+            # Check if we're in a worktree by seeing if --git-common-dir differs from --git-dir
+            gitdir = read_pipe(["git", "rev-parse", "--git-dir"]).strip()
+            gitcommondir = read_pipe(["git", "rev-parse", "--git-common-dir"], True).strip()
+            # If git-common-dir is different from git-dir, we're in a worktree
+            # In that case, don't set GIT_DIR as it would break things
+            if not gitcommondir or os.path.abspath(gitcommondir) == os.path.abspath(gitdir):
+                # Not in a worktree or old git version, safe to set GIT_DIR
+                os.environ["GIT_DIR"] = cmd.gitdir
 
     if not cmd.run(args):
         parser.print_help()
